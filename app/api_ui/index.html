@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Keadaan saluran air AquaFlow saat ini: tinggi air di depan dan belakang saringan, hasil model, dan riwayatnya.">
+<meta name="color-scheme" content="light dark">
+<title>AquaFlow · keadaan saluran</title>
+<link rel="preload" href="fonts/source-serif-4-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=4.2">
+<script type="module" src="app.js?v=4.2"></script>
+</head>
+<body>
+<a class="lewati" href="#utama">Langsung ke isi</a>
+<div class="bar-sinyal" id="bar-sinyal" hidden></div>
+<header class="kepala">
+  <div class="lebar kepala-isi">
+    <div class="merek"><span class="nama">Aqua<b>Flow</b></span><span class="lokasi">Miniatur saluran drainase, titik pantau 01</span></div>
+    <nav aria-label="Bagian halaman">
+      <a href="#kronologi">Kronologi</a><a href="#bukti">Bukti</a><a href="#tindakan">Tindakan</a><a href="#data">Data</a><a href="#alat">Alat</a>
+    </nav>
+    <div class="live" role="status" aria-live="polite"><span class="titik" id="live-titik" aria-hidden="true"></span><span id="live-teks">Menghubungkan</span></div>
+  </div>
+</header>
+<div class="pita" id="pita" hidden><p class="lebar" id="pita-teks"></p></div>
+
+<main id="utama" class="lebar">
+  <section class="hero" aria-labelledby="judul">
+    <p class="kicker" id="kicker">Menghubungkan</p>
+    <h1 id="judul">Membaca keadaan saluran.</h1>
+    <p class="lead" id="lead">Sebentar, data sedang diambil.</p>
+    <figure class="potongan">
+      <div id="potongan"></div>
+      <figcaption id="potongan-ket"></figcaption>
+    </figure>
+    <p class="ajakan" id="ajakan" hidden></p>
+  </section>
+
+  <section id="kronologi" class="bagian" aria-labelledby="judul-kronologi">
+    <div class="judul-baris">
+      <h2 id="judul-kronologi">Babak dalam satu jam terakhir</h2>
+      <div class="rentang" role="group" aria-label="Rentang waktu">
+        <button type="button" data-rentang="15" aria-pressed="false">15 menit</button>
+        <button type="button" data-rentang="30" aria-pressed="false">30 menit</button>
+        <button type="button" data-rentang="60" aria-pressed="true">1 jam</button>
+      </div>
+    </div>
+    <p class="penjelas">Setiap gambar kecil adalah potongan saluran pada babak itu. Perhatikan permukaan air di kiri dan kanan saringan.</p>
+    <ol class="babak" id="babak"></ol>
+    <figure class="grafik-wadah">
+      <div id="grafik"></div>
+      <figcaption class="legenda">
+        <span><i class="l-hulu" aria-hidden="true"></i>Depan saringan, garis utuh</span>
+        <span><i class="l-hilir" aria-hidden="true"></i>Belakang saringan, garis putus</span>
+        <span id="legenda-babak">Angka di grafik sesuai nomor babak di atas.</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="bukti" class="bagian dua-kolom" aria-labelledby="judul-bukti">
+    <div>
+      <h2 id="judul-bukti">Bagaimana kami tahu</h2>
+      <div class="angka-besar" id="selisih">—</div>
+      <p class="teks" id="selisih-teks">Selisih tinggi air di depan dan di belakang saringan.</p>
+    </div>
+    <div class="model">
+      <p class="teks" id="model-teks">Model machine learning membaca 10 detik data terakhir, setiap detik, dan memilih satu dari tiga keadaan.</p>
+      <div id="peluang"></div>
+      <dl class="rincian" id="model-rincian"></dl>
+      <p class="catatan">Alarm baru menyala bila hasil tersumbat bertahan 5 detik berturut-turut, supaya riak air sesaat tidak memicu alarm.</p>
+    </div>
+  </section>
+
+  <section id="tindakan" class="bagian" aria-labelledby="judul-tindakan">
+    <h2 id="judul-tindakan">Yang perlu dilakukan</h2>
+    <ol class="langkah" id="langkah"></ol>
+  </section>
+
+  <section id="data" class="bagian" aria-labelledby="judul-data">
+    <div class="judul-baris">
+      <h2 id="judul-data">Catatan data</h2>
+      <div class="aksi">
+        <label>Tampilkan <select id="saring">
+          <option value="all">semua</option><option value="valid">sensor valid</option><option value="invalid">sensor tidak valid</option>
+        </select></label>
+        <button type="button" id="unduh">Unduh CSV</button>
+      </div>
+    </div>
+    <p class="penjelas" id="data-ket">Satu baris tiap 5 detik, dari database.</p>
+    <div class="ringkasan" id="ringkasan"></div>
+    <div class="tabel-gulir">
+      <table>
+        <caption class="sr">Riwayat pembacaan sensor</caption>
+        <thead><tr><th scope="col">Waktu</th><th scope="col">Depan (cm)</th><th scope="col">Belakang (cm)</th><th scope="col">Masuk (L/menit)</th><th scope="col">Keluar (L/menit)</th><th scope="col">Keadaan</th><th scope="col">Alarm</th></tr></thead>
+        <tbody id="riwayat"></tbody>
+      </table>
+    </div>
+    <div class="halaman"><button type="button" id="sebelum">Lebih baru</button><span id="hal-info"></span><button type="button" id="sesudah">Lebih lama</button></div>
+    <h3>Log kejadian</h3>
+    <p class="penjelas" id="log-ket">Dicatat saat status, hasil model, atau alarm berubah.</p>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <section id="alat" class="bagian" aria-labelledby="judul-alat">
+    <h2 id="judul-alat">Alat di saluran</h2>
+    <p class="penjelas">Data berjalan dari alat ESP32 ke broker MQTT, dibaca program di laptop yang menjalankan model, lalu disimpan ke database yang dibaca halaman ini.</p>
+    <ol class="rantai" id="rantai"></ol>
+    <dl class="rincian kisi" id="perangkat"></dl>
+
+    <div class="kontrol">
+      <h3>Kendali alat</h3>
+      <p class="penjelas" id="kontrol-catatan"></p>
+      <form id="form-host" class="form-host">
+        <label for="host">Alamat IP ESP32</label>
+        <div class="baris"><input id="host" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50"><button type="submit">Simpan</button></div>
+        <p class="galat" id="host-galat" hidden></p>
+      </form>
+      <div class="tombol-baris">
+        <button type="button" data-cmd="start">START</button>
+        <button type="button" data-cmd="stop" class="bahaya">STOP</button>
+        <button type="button" data-cmd="reset">RESET</button>
+      </div>
+      <div class="geser">
+        <label for="pompa">Pompa <output id="pompa-out">50 %</output></label>
+        <div class="baris"><input type="range" id="pompa" min="0" max="100" step="5" value="50"><button type="button" data-kirim="pump">Kirim</button></div>
+        <fieldset class="sumbatan">
+          <legend>Tingkat sumbatan</legend>
+          <p class="kecil">Disimulasikan dengan menutup pintu air. Sumbatan 30% berarti pintu terbuka 70%. <span id="sumbatan-kini"></span></p>
+          <div class="pilihan" role="group" aria-label="Pilih tingkat sumbatan">
+            <button type="button" data-sumbatan="0">0%</button><button type="button" data-sumbatan="30">30%</button><button type="button" data-sumbatan="50">50%</button><button type="button" data-sumbatan="75">75%</button><button type="button" data-sumbatan="100">100%</button>
+          </div>
+        </fieldset>
+      </div>
+      <p class="umpan" id="kontrol-umpan" role="status" aria-live="polite"></p>
+      <a id="esp-buka" class="tautan" target="_blank" rel="noopener" hidden>Buka halaman ESP32</a>
+    </div>
+  </section>
+
+  <section class="tentang" aria-labelledby="judul-tentang">
+    <h2 id="judul-tentang">Tentang halaman ini</h2>
+    <p>AquaFlow adalah miniatur saluran untuk penelitian, bukan sistem peringatan banjir resmi. Dua sensor ultrasonik mengukur tinggi air, dua sensor aliran mengukur debit, dan alat mengirim angkanya setiap detik. Sumbatan sampah disimulasikan dengan menutup pintu air. Model mengenali sumbatan penuh; sumbatan sebagian belum terbaca oleh sensor yang dipakai.</p>
+  </section>
+</main>
+<footer class="kaki"><p class="lebar">AquaFlow, prototipe UAS IoT dan Machine Learning, Kelompok 1. Halaman ini hanya membaca data.</p></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

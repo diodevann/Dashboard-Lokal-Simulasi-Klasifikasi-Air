@@ -1,0 +1,37 @@
+{
+  "waktu_prediksi": "2026-12-12T19:42:19+07:00",
+  "waktu_data_terakhir": "2026-12-12T19:42:19+07:00",
+  "umur_data_s": 0.0,
+  "status": "sistem_tidak_aktif",
+  "sensor": {
+    "level_hulu_cm": -0.3,
+    "level_hilir_cm": 0.2,
+    "flow_in_lpm": 0.0,
+    "flow_out_lpm": 0.0
+  },
+  "perangkat": {
+    "mode": "IDLE",
+    "kondisi_firmware": "STANDBY",
+    "pompa_pct": 0.0,
+    "pintu_pct": 0.0,
+    "wifi_rssi": -54.0,
+    "uptime_s": 468.0
+  },
+  "prediksi": null,
+  "alarm_sumbatan": false,
+  "detik_beruntun_tersumbat": 0,
+  "model": {
+    "nama": "Regresi Logistik (scaled)",
+    "skema": "B",
+    "dibuat": "2026-12-10T23:29:19.718336",
+    "sesi_latih": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "09",
+      "10"
+    ]
+  }
+}

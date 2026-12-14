@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penjaga Kota — Deteksi Sumbatan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game kota yang ceria tapi jujur — alarm keselamatan selalu paling keras.
+   IDEA: diorama sungai kota; pintu air di tengah, hulu kiri, hilir kanan, data sensor menggerakkan airnya.
+   PICTURE: pemandangan kota besar di atas (langit, gedung, rumah, sungai, pintu air, sampah, hujan).
+   COLOUR: langit biru, rumput hijau, air biru-toska, aksen oranye; merah hanya untuk bahaya. Malam di tema gelap.
+   TYPE: Baloo 2 (judul/angka game) + Nunito (teks). LAYOUT: diorama penuh lebar, panel game di bawah, jurnal & status di dasar. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eaf4fb,#0b1622);--panel:light-dark(#ffffff,#13243a);--ink:light-dark(#10243a,#e8f1fb);--redup:light-dark(#566b82,#93a8c0);
+  --garis:light-dark(#d6e3ef,#24405f);--langit1:light-dark(#7fc8f5,#0d1b33);--langit2:light-dark(#d9f0ff,#23365a);
+  --rumput:light-dark(#6cc24a,#2d6a3a);--tanah:light-dark(#c99a63,#6b4f33);--air1:light-dark(#4fb4ee,#2a7fc4);--air2:light-dark(#1d78c9,#124f8f);
+  --gedung:light-dark(#b9d3e8,#1c3050);--jendela:light-dark(#e9f4fc,#ffd76a);--aksen:#ff8a2a;--aman:#21a35b;--waspada:#e8a200;--bahaya:#e23b3b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.angka{font-family:"Baloo 2",Nunito,system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.dunia{position:relative;max-width:1280px;margin:0 auto;padding:12px 12px 0}
+.layar{position:relative;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(16,36,58,.18);transition:filter .6s}
+.layar.basi{filter:grayscale(.85) brightness(.85)}
+.layar svg{display:block;width:100%;height:auto}
+.hud{position:absolute;inset:0;pointer-events:none;padding:clamp(8px,1.6vw,18px);display:flex;flex-direction:column;gap:10px}.hud .bawah{margin-top:auto}
+.hud *{pointer-events:auto}
+.atas{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.papan{background:rgba(255,255,255,.88);color:#10243a;border-radius:16px;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.12);backdrop-filter:blur(4px)}
+.papan h1{margin:0;font-size:clamp(20px,2.6vw,32px);line-height:1}
+.papan small{display:block;font-size:12px;color:#566b82;font-weight:700}
+.statbar{display:flex;gap:12px;align-items:center;margin-top:4px;font-weight:800}
+.hati{display:flex;gap:3px}.hati svg{width:20px;height:20px}
+.pil{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.pil span{background:rgba(255,255,255,.88);color:#10243a;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9aa9b8;margin-right:6px;vertical-align:1px}
+.dot.on{background:#2bd46f;box-shadow:0 0 0 3px rgba(43,212,111,.3)}.dot.off{background:var(--bahaya)}
+.toast{align-self:center;text-align:center;font-weight:800;border-radius:16px;padding:10px 18px;display:none;max-width:min(640px,92%)}
+.toast.alarm{display:block;background:var(--bahaya);color:#fff;animation:kedip 1s infinite;box-shadow:0 6px 24px rgba(226,59,59,.5)}
+.toast.basi{display:block;background:#fff4d1;color:#6b4c00;border:2px solid #f1cb62}
+.toast button{margin-left:10px;border:0;border-radius:10px;padding:7px 12px;font:inherit;font-weight:800;background:#fff;color:var(--bahaya);cursor:pointer;min-height:36px}
+@keyframes kedip{50%{transform:scale(1.03)}}
+.bawah{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.tag{background:rgba(16,36,58,.78);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700}
+.tag b{font-family:"Baloo 2";font-size:18px}
+#awan{animation:geser 60s linear infinite}@keyframes geser{from{transform:translateX(-120px)}to{transform:translateX(1320px)}}
+.arus{stroke-dasharray:10 22;animation:alir var(--d,3s) linear infinite}@keyframes alir{to{stroke-dashoffset:-64}}
+.jatuh{stroke-dasharray:8 10;animation:jatuh .5s linear infinite}@keyframes jatuh{to{stroke-dashoffset:-36}}
+#hujan line{animation:hujan .7s linear infinite}@keyframes hujan{from{transform:translateY(-40px)}to{transform:translateY(60px)}}
+.waspada .jendela-rumah{animation:lampu .6s steps(2) infinite}@keyframes lampu{50%{fill:var(--bahaya)}}
+#kincir{transform-origin:0 0;animation:putar var(--p,0s) linear infinite}@keyframes putar{to{transform:rotate(360deg)}}
+@media(max-width:700px){.hud{position:static;background:var(--panel);gap:8px}.papan small{display:none}
+  .papan,.pil span{box-shadow:none;background:var(--bg);color:var(--ink)}.papan small,#hpAngka{color:var(--redup)!important}
+  .pil{justify-content:flex-start}.toast{order:-1;align-self:stretch;max-width:none}.tag{font-size:12px}.tag b{font-size:15px}}
+</style>
+<section class="dunia">
+  <div class="layar" id="layar">
+    <svg id="adegan" viewBox="0 0 1200 560" role="img" aria-label="Diorama sungai kota: tangki hulu, pintu air, tangki hilir">
+      <defs>
+        <linearGradient id="gLangit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--langit1)"/><stop offset="1" style="stop-color:var(--langit2)"/></linearGradient>
+        <linearGradient id="gAir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--air1)"/><stop offset="1" style="stop-color:var(--air2)"/></linearGradient>
+        <linearGradient id="gBeton" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fb0c0"/><stop offset=".5" stop-color="#d4dde6"/><stop offset="1" stop-color="#8b9cad"/></linearGradient>
+        <g id="gedung"><rect width="60" height="130" rx="3" style="fill:var(--gedung)"/><g opacity=".85" style="fill:var(--jendela)"><rect x="10" y="14" width="12" height="12"/><rect x="38" y="14" width="12" height="12"/><rect x="10" y="40" width="12" height="12"/><rect x="38" y="40" width="12" height="12"/><rect x="10" y="66" width="12" height="12"/><rect x="38" y="66" width="12" height="12"/></g></g>
+        <g id="rumah"><path d="M0 34 L28 8 L56 34 Z" fill="#e2654a"/><path d="M0 34 L28 8 L56 34" fill="none" stroke="#b94a33" stroke-width="3"/><rect x="6" y="34" width="44" height="34" fill="#fff4e3"/><rect class="jendela-rumah" x="12" y="42" width="12" height="11" fill="#7fc8f5"/><rect x="31" y="46" width="12" height="22" fill="#a8693a"/></g>
+        <g id="pohon"><rect x="-3" y="0" width="6" height="26" fill="#7a5532"/><circle cx="0" cy="-6" r="17" fill="#3f9c3a"/><circle cx="-9" cy="2" r="11" fill="#4fb045"/><circle cx="9" cy="1" r="12" fill="#58ba4d"/></g>
+      </defs>
+      <rect width="1200" height="560" fill="url(#gLangit)"/>
+      <circle cx="1060" cy="80" r="46" opacity=".95" style="fill:light-dark(#ffd54a,#f2f0e0)"/>
+      <g id="awan" opacity=".9" style="fill:light-dark(#ffffff,#4a5d7f)">
+        <g><ellipse cx="0" cy="70" rx="60" ry="20"/><ellipse cx="34" cy="56" rx="34" ry="22"/><ellipse cx="-30" cy="62" rx="28" ry="18"/></g>
+        <g transform="translate(-520,40)"><ellipse cx="0" cy="70" rx="52" ry="17"/><ellipse cx="28" cy="58" rx="30" ry="19"/></g>
+      </g>
+      <g id="hujan" stroke-width="2" opacity="0" style="stroke:light-dark(#3d7fb8,#8fb6e0)">
+        <line x1="60" y1="40" x2="52" y2="62"/><line x1="140" y1="10" x2="132" y2="32"/><line x1="220" y1="60" x2="212" y2="82"/><line x1="300" y1="20" x2="292" y2="42"/><line x1="380" y1="70" x2="372" y2="92"/><line x1="460" y1="30" x2="452" y2="52"/><line x1="100" y1="110" x2="92" y2="132"/><line x1="260" y1="120" x2="252" y2="142"/><line x1="420" y1="130" x2="412" y2="152"/><line x1="180" y1="150" x2="172" y2="172"/><line x1="340" y1="160" x2="332" y2="182"/><line x1="500" y1="100" x2="492" y2="122"/>
+      </g>
+      <g opacity=".95"><use href="#gedung" x="40" y="100"/><use href="#gedung" x="110" y="70" transform="scale(1)"/><use href="#gedung" x="300" y="90"/><use href="#gedung" x="690" y="80"/><use href="#gedung" x="770" y="110"/><use href="#gedung" x="880" y="60"/><use href="#gedung" x="1110" y="100"/></g>
+      <!-- tepi sungai & rumah -->
+      <path d="M0 230 H120 V500 H0 Z" style="fill:var(--rumput)"/><path d="M1080 230 H1200 V500 H1080 Z" style="fill:var(--rumput)"/>
+      <path d="M0 210 Q300 196 600 210 T1200 210 V232 H0 Z" style="fill:var(--rumput)"/>
+      <g id="rumahHulu"><use href="#rumah" x="150" y="144"/><use href="#rumah" x="230" y="150"/><use href="#rumah" x="420" y="146"/></g>
+      <g><use href="#rumah" x="720" y="148"/><use href="#rumah" x="960" y="146"/></g>
+      <use href="#pohon" x="340" y="186"/><use href="#pohon" x="520" y="184"/><use href="#pohon" x="850" y="186"/><use href="#pohon" x="1040" y="184"/>
+      <!-- dasar sungai -->
+      <rect x="120" y="232" width="960" height="242" style="fill:light-dark(#e6d3b4,#3a2f25)"/>
+      <rect x="110" y="470" width="980" height="30" style="fill:var(--tanah)"/>
+      <rect x="0" y="500" width="1200" height="60" style="fill:light-dark(#8c6a43,#3d2c1c)"/>
+      <!-- air -->
+      <rect id="airHulu" x="120" y="470" width="452" height="0" fill="url(#gAir)" opacity=".92"/>
+      <rect id="airCelah" x="572" y="470" width="56" height="0" fill="url(#gAir)" opacity=".92"/>
+      <rect id="airHilir" x="628" y="470" width="452" height="0" fill="url(#gAir)" opacity=".92"/>
+      <line id="arusHulu" class="arus" x1="130" x2="560" y1="460" y2="460" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+      <line id="arusHilir" class="arus" x1="640" x2="1070" y1="460" y2="460" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+      <!-- batas luap 8,5 cm -->
+      <line x1="120" x2="1080" y1="300" y2="300" stroke-width="2.5" stroke-dasharray="10 8" style="stroke:var(--bahaya)"/>
+      <rect x="900" y="280" width="128" height="18" rx="9" style="fill:var(--bahaya)"/><text x="964" y="293" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">BATAS LUAP 8,5 cm</text>
+      <!-- skala cm -->
+      <g font-size="11" font-weight="700" style="fill:light-dark(#566b82,#93a8c0)"><text x="1086" y="474">0</text><text x="1086" y="414">3</text><text x="1086" y="354">6</text><text x="1086" y="294">9</text><text x="1086" y="234">12 cm</text></g>
+      <!-- sampah (muncul saat tersumbat) -->
+      <g id="sampah" opacity="0">
+        <ellipse cx="548" cy="452" rx="22" ry="14" fill="#5b4a3a"/><rect x="520" y="430" width="26" height="20" rx="5" fill="#3b4f63" transform="rotate(-14 533 440)"/>
+        <circle cx="560" cy="428" r="11" fill="#6e8f3e"/><path d="M500 448 q10 -18 26 -6 q-8 12 -26 6z" fill="#4f9a3a"/><rect x="540" y="404" width="22" height="14" rx="4" fill="#d8d0c0" transform="rotate(18 551 411)"/>
+        <ellipse cx="530" cy="412" rx="12" ry="7" fill="#7a5c3c"/>
+      </g>
+      <!-- pintu air -->
+      <rect x="560" y="120" width="12" height="380" fill="url(#gBeton)"/><rect x="628" y="120" width="12" height="380" fill="url(#gBeton)"/>
+      <rect x="552" y="106" width="96" height="18" rx="4" fill="#7d8ea0"/>
+      <rect id="pintu" x="572" y="320" width="56" height="150" rx="3" fill="#ff8a2a" stroke="#c4600f" stroke-width="3"/>
+      <g stroke="#c4600f" stroke-width="2" opacity=".6" id="garisPintu"></g>
+      <text x="600" y="96" text-anchor="middle" font-size="14" font-weight="800" style="fill:light-dark(#10243a,#e8f1fb)">PINTU AIR</text>
+      <!-- pipa masuk (pompa) & keluar -->
+      <rect x="0" y="244" width="140" height="22" rx="4" fill="#7d8ea0"/><rect x="128" y="238" width="16" height="34" rx="3" fill="#62717f"/>
+      <g transform="translate(46,255)"><circle r="20" fill="#e9eef3" stroke="#62717f" stroke-width="3"/><g id="kincir"><path d="M0 -15 L4 0 L0 0Z M15 0 L0 4 L0 0Z M0 15 L-4 0 L0 0Z M-15 0 L0 -4 L0 0Z" fill="#62717f"/></g></g>
+      <line id="aliranMasuk" class="jatuh" x1="146" x2="146" y1="270" y2="460" stroke-width="8" stroke-linecap="round" style="stroke:var(--air1)"/>
+      <rect x="1060" y="432" width="140" height="20" rx="4" fill="#7d8ea0"/>
+      <line id="aliranKeluar" class="arus" x1="1080" x2="1200" y1="442" y2="442" stroke-width="8" style="stroke:var(--air1);--d:1s"/>
+      <!-- label air -->
+      <g id="labelHulu"><rect x="-58" y="-34" width="116" height="30" rx="10" fill="rgba(16,36,58,.82)"/><text id="tHulu" y="-13" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">Hulu —</text></g>
+      <g id="labelHilir"><rect x="-58" y="-34" width="116" height="30" rx="10" fill="rgba(16,36,58,.82)"/><text id="tHilir" y="-13" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">Hilir —</text></g>
+      <g id="tandaWaspada" opacity="0"><circle cx="300" cy="120" r="20" style="fill:var(--bahaya)"/><text x="300" y="129" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">!</text></g>
+    </svg>
+    <div class="hud">
+      <div class="atas">
+        <div class="papan">
+          <h1>Penjaga Kota</h1>
+          <small>Deteksi sumbatan saluran · prediksi machine learning</small>
+          <div class="statbar"><span id="bintang">★ 0</span><span class="hati" id="hati" aria-label="kesehatan saluran"></span><span id="hpAngka" style="font-size:13px;color:#566b82"></span></div>
+        </div>
+        <div class="pil">
+          <span><i class="dot" id="dotSumber"></i><b id="sumber">memuat…</b></span>
+          <span>Data terakhir <b id="waktuData">—</b></span>
+          <span>Mode <b id="modeAlat">—</b></span>
+        </div>
+      </div>
+      <div class="toast" id="toast"><span id="toastTeks"></span><button id="btnTangani" type="button">Saya tangani</button></div>
+      <div class="bawah">
+        <span class="tag">Debit masuk <b id="vQin">—</b> L/min</span>
+        <span class="tag">Pompa <b id="vPompa">—</b>% · Pintu <b id="vPintu">—</b>%</span>
+        <span class="tag">Debit keluar <b id="vQout">—</b> L/min</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.meja{max-width:1280px;margin:0 auto;padding:14px 12px;display:grid;gap:14px;grid-template-columns:1.1fr 1.2fr .9fr}
+@media(max-width:1000px){.meja{grid-template-columns:1fr}}
+.kartu{background:var(--panel);border-radius:20px;padding:16px 18px;box-shadow:0 4px 16px rgba(16,36,58,.08)}
+.kartu h2{margin:0 0 8px;font-size:22px;line-height:1.1}
+.sub{font-size:13px;color:var(--redup)}
+.dialog{display:flex;gap:12px;align-items:flex-start}
+.dialog svg{flex:none;width:64px;height:64px}
+.bubble{position:relative;background:var(--bg);border-radius:16px;padding:10px 14px;font-weight:700;min-height:64px}
+.kelasBesar{font-family:"Baloo 2";font-size:34px;line-height:1;margin:10px 0 2px}
+.prob{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:13px;margin-top:6px}
+.bar{height:12px;border-radius:8px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;border-radius:8px;transition:width .4s}
+.status{display:inline-block;margin-left:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--bg);color:var(--redup);vertical-align:4px;font-family:Nunito}
+.pilih{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.pilih button{border:3px solid var(--garis);background:var(--panel);color:var(--ink);border-radius:18px;padding:10px 6px;font:800 15px Nunito;cursor:pointer;min-height:96px;display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,border-color .15s}
+.pilih button svg{width:40px;height:40px}
+.pilih button:hover:not(:disabled){transform:translateY(-3px);border-color:var(--aksen)}
+.pilih button:focus-visible{outline:3px solid var(--aksen);outline-offset:2px}
+.pilih button:disabled{opacity:.45;cursor:default}
+.skor{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;align-items:center;background:var(--bg);border-radius:16px;padding:8px}
+.skor b{font-family:"Baloo 2";font-size:38px;line-height:1;display:block}
+.vs{font-family:"Baloo 2";font-size:20px;color:var(--aksen)}
+#soal{min-height:48px;font-weight:700}
+.medali{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.medali div{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:14px;padding:8px;font-size:13px;font-weight:700;line-height:1.25}
+.medali svg{flex:none;width:42px;height:42px}
+.medali .kunci{opacity:.45;filter:grayscale(1)}
+.medali small{display:block;color:var(--redup);font-weight:600}
+</style>
+<section class="meja">
+  <article class="kartu">
+    <h2>Laporan Insinyur AI <span class="status" id="status">—</span></h2>
+    <div class="dialog">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ffd9b0"/><path d="M8 26 Q32 -4 56 26 Z" fill="#ff8a2a"/><rect x="6" y="24" width="52" height="7" rx="3" fill="#e0701a"/><circle cx="23" cy="38" r="4" fill="#10243a"/><circle cx="41" cy="38" r="4" fill="#10243a"/><path d="M24 49 Q32 55 40 49" stroke="#10243a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+      <div class="bubble" id="ucapan">Menunggu data dari sensor…</div>
+    </div>
+    <div class="kelasBesar" id="predKelas">—</div>
+    <div class="sub" id="predYakin"></div>
+    <div id="probWrap"></div>
+    <p class="sub" id="modelInfo"></p>
+  </article>
+
+  <article class="kartu">
+    <h2>Misi: Kalahkan AI</h2>
+    <div id="soal">Tunggu sampai sungai tenang, lalu tebak kondisinya sebelum laporan AI dibuka.</div>
+    <div class="pilih">
+      <button type="button" data-k="normal" disabled><svg viewBox="0 0 40 40"><path d="M4 22 q6 -6 12 0 t12 0 t12 0" stroke="#21a35b" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M4 30 q6 -6 12 0 t12 0 t12 0" stroke="#4fb4ee" stroke-width="4" fill="none" stroke-linecap="round"/></svg>Normal</button>
+      <button type="button" data-k="aliran_tinggi" disabled><svg viewBox="0 0 40 40"><ellipse cx="20" cy="13" rx="14" ry="8" fill="#9fb3c8"/><g stroke="#1d78c9" stroke-width="3" stroke-linecap="round"><line x1="12" y1="24" x2="9" y2="33"/><line x1="20" y1="24" x2="17" y2="35"/><line x1="28" y1="24" x2="25" y2="33"/></g></svg>Aliran tinggi</button>
+      <button type="button" data-k="tersumbat" disabled><svg viewBox="0 0 40 40"><rect x="17" y="4" width="6" height="32" fill="#ff8a2a"/><circle cx="11" cy="28" r="6" fill="#5b4a3a"/><rect x="4" y="18" width="9" height="7" rx="2" fill="#3b4f63"/><path d="M28 30 h8" stroke="#4fb4ee" stroke-width="4" stroke-linecap="round"/></svg>Tersumbat</button>
+    </div>
+    <div class="skor"><div><b id="skorKamu">0</b>Kamu</div><div class="vs">VS</div><div><b id="skorAI">0</b>AI</div></div>
+    <p class="sub">Kunci jawaban diambil dari pengaturan alat (posisi pintu &amp; pompa), bukan dari sensor. Poin hanya untuk tebakan dan respons aman; alarm keselamatan tetap tampil walau sedang bermain.</p>
+  </article>
+
+  <article class="kartu">
+    <h2>Lencana</h2>
+    <div class="medali" id="medali"></div>
+  </article>
+</section>
+
+<style>
+.dasar{max-width:1280px;margin:0 auto;padding:0 12px 24px;display:grid;gap:14px;grid-template-columns:1.6fr 1fr}
+@media(max-width:1000px){.dasar{grid-template-columns:1fr}}
+.fig{position:relative;min-height:220px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#log{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:14px}
+#log li{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed var(--garis)}
+#log time{color:var(--redup);min-width:66px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 0;border-bottom:1px dashed var(--garis)}td:last-child{text-align:right;font-weight:800;white-space:nowrap}
+.kontrol{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.kontrol button{border:2px solid var(--garis);background:var(--panel);color:var(--ink);border-radius:12px;padding:8px 12px;font:800 14px Nunito;cursor:pointer;min-height:40px}
+.kontrol button.aktif{background:var(--aksen);border-color:var(--aksen);color:#fff}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--redup);font-weight:700}
+.legenda i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:3px}
+</style>
+<section class="dasar">
+  <article class="kartu">
+    <h2>Sungai waktu</h2>
+    <div class="legenda"><span><i style="background:#1d78c9"></i>hulu</span><span><i style="background:#21a35b"></i>hilir</span><span><i style="background:rgba(226,59,59,.35);height:10px"></i>alarm sumbatan</span><span>3 menit terakhir, cm</span></div>
+    <div class="fig"><canvas id="grafik"></canvas></div>
+    <h2 style="margin-top:14px">Jurnal kota</h2>
+    <ul id="log"></ul>
+  </article>
+  <article class="kartu">
+    <h2>Pos pantau</h2>
+    <table>
+      <tr><td>Sumber data</td><td id="sSumber">—</td></tr>
+      <tr><td>Status data</td><td id="sStatus">—</td></tr>
+      <tr><td>Umur data terakhir</td><td id="sUmur">—</td></tr>
+      <tr><td>Mode alat</td><td id="sMode">—</td></tr>
+      <tr><td>Level hulu</td><td id="vHulu">—</td></tr>
+      <tr><td>Level hilir</td><td id="vHilir">—</td></tr>
+      <tr><td>Selisih hulu − hilir</td><td id="vDL">—</td></tr>
+      <tr><td>Alarm sumbatan (ML)</td><td id="sAlarm">—</td></tr>
+    </table>
+    <div id="demoKontrol" hidden>
+      <h2 style="margin-top:14px">Kontrol demo</h2>
+      <div class="kontrol">
+        <button type="button" id="btnMain">Jeda</button>
+        <button type="button" data-cepat="1">1×</button>
+        <button type="button" data-cepat="5" class="aktif">5×</button>
+        <button type="button" data-cepat="20">20×</button>
+        <button type="button" id="btnPutus">Putuskan sinyal</button>
+        <button type="button" id="btnUlang">Ulang</button>
+      </div>
+      <p class="sub" id="demoInfo"></p>
+    </div>
+  </article>
+</section>
+
+<script type="application/json" id="dataDemo">__DATA_DEMO__</script>
+<script type="module">
+{
+/* ====================== PENGATURAN ======================
+   Isi firebaseConfig dari Firebase Console > Project settings > Your apps (Web app).
+   Bila databaseURL kosong, halaman berjalan dalam MODE DEMO (memutar rekaman). */
+const firebaseConfig = { apiKey: "", authDomain: "", databaseURL: "", projectId: "", appId: "" };
+const DEVICE = "8B7B8AC8";
+const BATAS_BASI_MS = 5000, ALARM_DETIK = 5;
+/* ======================================================== */
+
+const $ = id => document.getElementById(id);
+const NAMA = {normal:"Normal", aliran_tinggi:"Aliran tinggi", tersumbat:"Tersumbat"};
+const WARNA = {normal:"var(--aman)", aliran_tinggi:"var(--waspada)", tersumbat:"var(--bahaya)"};
+const LABEL = {ok:"data valid", mengumpulkan_data:"mengumpulkan data", sensor_tidak_valid:"sensor tidak valid",
+  sistem_tidak_aktif:"sistem tidak aktif", data_kedaluwarsa:"data kedaluwarsa", menunggu:"menunggu data"};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, n=1) => v == null || Number.isNaN(+v) ? "—" : Number(v).toFixed(n).replace(".", ",");
+const jam = d => d.toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+const simpanan = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const yLevel = cm => 470 - Math.max(0, Math.min(12, cm || 0)) * 20;     // 20 px per cm, dasar y=470
+
+let S = null, tData = 0, riwayat = [], hp = 100;
+let cepat = 5, jalan = true, putus = false, iDemo = 0, demo = null, timerDemo = null;
+const kecepatan = () => demo ? 1 / cepat : 1;
+const basi = () => !tData || (Date.now() - tData) > BATAS_BASI_MS * kecepatan();
+
+/* ---------------- jurnal ---------------- */
+const jurnal = [];
+function catat(pesan, jenis = "info", waktu = new Date()){
+  jurnal.unshift({waktu, pesan, jenis}); if (jurnal.length > 60) jurnal.pop();
+  $("log").innerHTML = jurnal.slice(0, 40).map(e => `<li><time>${jam(e.waktu)}</time><span style="color:${e.jenis==="alarm"?"var(--bahaya)":e.jenis==="game"?"var(--aksen)":"inherit"};font-weight:${e.jenis==="info"?600:800}">${esc(e.pesan)}</span></li>`).join("");
+}
+
+/* ---------------- adegan ---------------- */
+const IKON_HATI = on => `<svg viewBox="0 0 24 24"><path d="M12 21 C5 15 2 11.5 2 8 A5 5 0 0 1 12 6 A5 5 0 0 1 22 8 C22 11.5 19 15 12 21Z" fill="${on ? "#e23b3b" : "#cfd8e2"}"/></svg>`;
+function gambarAdegan(st, sen, per, pred, alarm){
+  const hu = sen.level_hulu_cm, hi = sen.level_hilir_cm, qin = sen.flow_in_lpm || 0, qout = sen.flow_out_lpm || 0;
+  const yHu = yLevel(hu), yHi = yLevel(hi);
+  for (const [id, y] of [["airHulu", yHu], ["airHilir", yHi]]) { $(id).setAttribute("y", y); $(id).setAttribute("height", 470 - y); }
+  const yC = Math.max(yHu, yHi); $("airCelah").setAttribute("y", yC); $("airCelah").setAttribute("height", 470 - yC);
+  $("arusHulu").setAttribute("y1", yHu + 8); $("arusHulu").setAttribute("y2", yHu + 8);
+  $("arusHilir").setAttribute("y1", yHi + 8); $("arusHilir").setAttribute("y2", yHi + 8);
+  const dur = qout > 0.2 ? Math.max(0.6, 4 / qout) : 0;
+  for (const id of ["arusHulu", "arusHilir"]) { $(id).style.setProperty("--d", (dur || 99) + "s"); $(id).style.opacity = dur ? .7 : .15; }
+  $("aliranMasuk").setAttribute("y2", yHu); $("aliranMasuk").setAttribute("stroke-width", Math.max(0, Math.min(16, qin * 4)));
+  $("aliranKeluar").setAttribute("stroke-width", Math.max(0, Math.min(16, qout * 4)));
+  $("labelHulu").setAttribute("transform", `translate(346 ${Math.min(yHu, 440)})`);
+  $("labelHilir").setAttribute("transform", `translate(854 ${Math.min(yHi, 440)})`);
+  $("tHulu").textContent = `Hulu ${fmt(hu)} cm`; $("tHilir").textContent = `Hilir ${fmt(hi)} cm`;
+  const p = (per.pintu_pct ?? 100) / 100;
+  $("pintu").setAttribute("y", 320 - p * 240);
+  const pompa = per.pompa_pct || 0, jalanPompa = pompa > 0 && per.mode === "AUTO";
+  $("kincir").style.setProperty("--p", jalanPompa ? (40 / Math.max(pompa, 10)).toFixed(2) + "s" : "0s");
+  $("kincir").style.animationPlayState = jalanPompa ? "running" : "paused";
+  $("hujan").style.opacity = Math.max(0, Math.min(1, (qin - 2.3) / 1.2));
+  const dL = (hu ?? 0) - (hi ?? 0);
+  const sumbat = alarm || (st === "ok" && pred && pred.kelas === "tersumbat" && !(game.aktif && !game.terbuka)) ? 1 : 0;
+  $("sampah").style.transition = "opacity .8s"; $("sampah").style.opacity = sumbat;
+  const waspada = (hu ?? 0) >= 7 || alarm;
+  $("rumahHulu").classList.toggle("waspada", waspada); $("tandaWaspada").style.opacity = waspada ? 1 : 0;
+  $("layar").classList.toggle("basi", st === "data_kedaluwarsa");
+}
+
+/* ---------------- render utama ---------------- */
+let alarmMulai = 0, alarmDitangani = false, alarmLalu = false;
+function render(){
+  const st = S ? (basi() ? "data_kedaluwarsa" : S.status) : "menunggu";
+  const sen = (S && S.sensor) || {}, per = (S && S.perangkat) || {};
+  const aktif = st === "ok", pred = aktif ? S.prediksi : null, alarm = aktif && !!S.alarm_sumbatan;
+  if (alarm && !alarmLalu) { alarmMulai = Date.now(); alarmDitangani = false; } alarmLalu = alarm;
+  gambarAdegan(st, sen, per, pred, alarm);
+  // HUD
+  $("vQin").textContent = fmt(sen.flow_in_lpm, 2); $("vQout").textContent = fmt(sen.flow_out_lpm, 2);
+  $("vPompa").textContent = per.pompa_pct ?? "—"; $("vPintu").textContent = per.pintu_pct ?? "—";
+  $("modeAlat").textContent = per.mode || "—"; $("waktuData").textContent = tData ? jam(new Date(tData)) : "—";
+  const t = $("toast");
+  if (alarm) { t.className = "toast alarm"; $("toastTeks").textContent = `ALARM SUMBATAN — pintu air tersumbat ≥ ${ALARM_DETIK} detik`; $("btnTangani").hidden = alarmDitangani; }
+  else if (st === "data_kedaluwarsa") { t.className = "toast basi"; $("toastTeks").textContent = "Sinyal hilang: tidak ada data baru lebih dari 5 detik. Prediksi lama tidak ditampilkan."; $("btnTangani").hidden = true; }
+  else t.className = "toast";
+  // kesehatan -> hati
+  let target = hp;
+  if (aktif) { const dL = (sen.level_hulu_cm ?? 0) - (sen.level_hilir_cm ?? 0);
+    target = pred && pred.kelas === "tersumbat" ? Math.max(5, 100 - Math.max(0, dL) * 25) : pred && pred.kelas === "aliran_tinggi" ? 85 : 100; }
+  hp += (target - hp) * 0.15;
+  const nHati = Math.round(hp / 20);
+  $("hati").innerHTML = [0,1,2,3,4].map(i => IKON_HATI(i < nHati)).join(""); $("hpAngka").textContent = Math.round(hp) + "/100";
+  $("bintang").textContent = "★ " + skorBintang();
+  // laporan AI
+  const tutup = game.aktif && !game.terbuka;
+  $("status").textContent = LABEL[st] || st;
+  $("predKelas").textContent = tutup && pred ? "???" : pred ? NAMA[pred.kelas] : "—";
+  $("predKelas").style.color = pred && !tutup ? WARNA[pred.kelas] : "var(--redup)";
+  $("predYakin").textContent = tutup && pred ? "Disembunyikan sampai kamu menebak" : pred ? `Keyakinan ${Math.round(pred.keyakinan * 100)}%` : "";
+  $("probWrap").innerHTML = tutup || !pred ? "" : Object.entries(pred.probabilitas).map(([k, v]) =>
+    `<div class="prob"><span>${NAMA[k]}</span><div class="bar"><i style="width:${v*100}%;background:${WARNA[k]}"></i></div><b>${Math.round(v*100)}%</b></div>`).join("");
+  $("ucapan").textContent = tutup ? "Coba tebak dulu dari level air dan debit. Laporanku kubuka setelah kamu memilih!" : ucapan(st, sen, pred, alarm);
+  // pos pantau
+  $("sStatus").textContent = LABEL[st] || st; $("sMode").textContent = per.mode || "—";
+  $("vHulu").textContent = fmt(sen.level_hulu_cm) + " cm"; $("vHilir").textContent = fmt(sen.level_hilir_cm) + " cm";
+  $("vDL").textContent = sen.level_hulu_cm == null || sen.level_hilir_cm == null ? "—" : fmt(sen.level_hulu_cm - sen.level_hilir_cm) + " cm";
+  $("sUmur").textContent = tData ? fmt((Date.now() - tData) / 1000 / kecepatan(), 1) + " s" : "—";
+  $("sAlarm").textContent = alarm ? "MENYALA" : "padam"; $("sAlarm").style.color = alarm ? "var(--bahaya)" : "";
+  gambarGrafik(); langkahGame(st, pred, per);
+}
+function ucapan(st, sen, pred, alarm){
+  const hu = fmt(sen.level_hulu_cm), hi = fmt(sen.level_hilir_cm), q = fmt(sen.flow_in_lpm, 2);
+  if (st === "data_kedaluwarsa") return "Sinyal dari sungai hilang. Aku tidak mau menebak pakai data lama — cek ESP32, MQTT, atau program inferensi.";
+  if (st === "sensor_tidak_valid") return "Sensor level membaca angka aneh. Laporan kutunda sampai bacaannya masuk akal lagi.";
+  if (st === "sistem_tidak_aktif") return "Pompa tidak berjalan (mode bukan AUTO). Aku hanya menilai saat sistem aktif.";
+  if (st !== "ok" || !pred) return "Mengumpulkan 10 detik data dulu sebelum menilai…";
+  if (pred.kelas === "tersumbat") return alarm ? `Pintu air tersumbat! Hulu ${hu} cm tapi hilir hanya ${hi} cm. Segera periksa saluran.` : `Hmm, hulu ${hu} cm jauh di atas hilir ${hi} cm — sepertinya ada sumbatan. Kuawasi beberapa detik lagi.`;
+  if (pred.kelas === "aliran_tinggi") return `Hujan deras! Debit masuk ${q} L/min, air naik di kedua sisi (hulu ${hu}, hilir ${hi} cm). Bukan sumbatan.`;
+  return `Sungai aman. Debit ${q} L/min, hulu ${hu} cm dan hilir ${hi} cm hampir sama.`;
+}
+
+/* ---------------- grafik ---------------- */
+let roGrafik = null;
+const pemeriksaWarna = document.createElement("span"); pemeriksaWarna.hidden = true; document.body.appendChild(pemeriksaWarna);
+function warnaJadi(v){ pemeriksaWarna.style.color = `var(${v})`; return getComputedStyle(pemeriksaWarna).color; }
+function gambarGrafik(){
+  const c = $("grafik"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+  const g = c.getContext("2d"), W = r.width, H = r.height, kiri = 30, pad = 12;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const garis = warnaJadi("--garis"), redup = warnaJadi("--redup");
+  const x = i => kiri + i / 179 * (W - kiri - 6), y = v => H - pad - Math.max(0, Math.min(12, v)) / 12 * (H - 2 * pad);
+  g.font = "12px Nunito, system-ui"; g.fillStyle = redup; g.strokeStyle = garis; g.lineWidth = 1;
+  for (const v of [0, 3, 6, 9, 12]) { g.beginPath(); g.moveTo(kiri, y(v)); g.lineTo(W - 6, y(v)); g.stroke(); g.fillText(v, 4, y(v) + 4); }
+  const data = riwayat.slice(-180);
+  g.fillStyle = "rgba(226,59,59,.18)"; data.forEach((d, i) => d.alarm && g.fillRect(x(i) - 2, pad, 4, H - 2 * pad));
+  g.strokeStyle = "rgba(226,59,59,.8)"; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(kiri, y(8.5)); g.lineTo(W - 6, y(8.5)); g.stroke(); g.setLineDash([]);
+  for (const [k, w] of [["hulu", "#1d78c9"], ["hilir", "#21a35b"]]) {
+    g.strokeStyle = w; g.lineWidth = 2.5; g.beginPath(); let on = false;
+    data.forEach((d, i) => { if (d[k] == null) { on = false; return; } on ? g.lineTo(x(i), y(d[k])) : g.moveTo(x(i), y(d[k])); on = true; });
+    g.stroke();
+  }
+}
+roGrafik = new ResizeObserver(gambarGrafik); roGrafik.observe($("grafik"));
+
+/* ---------------- permainan ---------------- */
+const game = Object.assign({kamu:0, ai:0, beruntun:0, ronde:0, lencana:[]}, simpanan.get("penjaga_kota") || {},
+                           {aktif:false, terbuka:false, tJeda:0});
+const MEDALI = [
+  ["mata_elang", "Mata Elang", "3 tebakan benar berturut-turut", "#1d78c9"],
+  ["lebih_jeli", "Lebih Jeli dari AI", "benar saat AI salah", "#ff8a2a"],
+  ["respons_kilat", "Respons Kilat", "tangani alarm < 10 detik", "#e23b3b"],
+  ["penjaga", "Penjaga Kota", "10 tebakan benar", "#21a35b"],
+];
+const skorBintang = () => game.kamu * 10 + game.lencana.length * 25;
+function gambarMedali(){
+  $("medali").innerHTML = MEDALI.map(([id, n, ket, w]) => {
+    const ada = game.lencana.includes(id);
+    return `<div class="${ada ? "" : "kunci"}"><svg viewBox="0 0 42 42"><path d="M13 2 L21 14 L29 2" stroke="${w}" stroke-width="5" fill="none"/><circle cx="21" cy="26" r="14" fill="${w}"/><circle cx="21" cy="26" r="9" fill="#fff" opacity=".35"/><path d="M21 19 l2.2 4.6 5 .6 -3.7 3.4 1 5 -4.5 -2.5 -4.5 2.5 1 -5 -3.7 -3.4 5 -.6z" fill="#fff"/></svg><span>${n}<small>${ada ? "didapat" : ket}</small></span></div>`;
+  }).join("");
+  $("skorKamu").textContent = game.kamu; $("skorAI").textContent = game.ai;
+}
+function simpan(){ simpanan.set("penjaga_kota", {kamu:game.kamu, ai:game.ai, ronde:game.ronde, beruntun:game.beruntun, lencana:game.lencana}); gambarMedali(); }
+function beriLencana(id){ if (game.lencana.includes(id)) return; game.lencana.push(id); catat(`Lencana baru: ${MEDALI.find(m => m[0] === id)[1]}!`, "game"); simpan(); }
+function kunciJawaban(per){
+  if (S && "kunci" in S) return S.kunci;                     // mode demo: dari kondisi rekaman
+  if (per.pintu_pct === 0) return "tersumbat";
+  if (per.pintu_pct === 100) return (per.pompa_pct ?? 0) >= 45 ? "aliran_tinggi" : "normal";
+  return null;                                              // sumbatan sebagian: dilewati
+}
+const tombol = () => document.querySelectorAll(".pilih button");
+function langkahGame(st, pred, per){
+  const kunci = kunciJawaban(per), siap = st === "ok" && pred && kunci && (!S.fase || S.fase === "stabil");
+  if (!game.aktif && siap && Date.now() > game.tJeda) {
+    Object.assign(game, {aktif:true, terbuka:false, kunci}); tombol().forEach(b => b.disabled = false);
+    $("soal").innerHTML = "<b>Ronde baru!</b> Lihat diorama: tinggi air hulu vs hilir dan debit masuk. Kondisi apa sekarang?";
+  }
+  if (game.aktif && !game.terbuka && (!siap || kunci !== game.kunci)) {
+    game.aktif = false; tombol().forEach(b => b.disabled = true);
+    $("soal").textContent = "Sungai berubah sebelum kamu menebak — tunggu ronde berikutnya."; game.tJeda = Date.now() + 3000 * kecepatan();
+  }
+}
+tombol().forEach(b => b.addEventListener("click", () => {
+  if (!game.aktif || game.terbuka || !S || !S.prediksi) return;
+  const tebak = b.dataset.k, ai = S.prediksi.kelas, kunci = game.kunci;
+  game.terbuka = true; game.ronde++; tombol().forEach(x => x.disabled = true);
+  const okK = tebak === kunci, okA = ai === kunci;
+  if (okK) { game.kamu++; game.beruntun++; } else game.beruntun = 0;
+  if (okA) game.ai++;
+  $("soal").innerHTML = `Jawaban: <b style="color:${WARNA[kunci]}">${NAMA[kunci]}</b> · Kamu ${okK ? "benar +10★" : "salah"} · AI ${okA ? "benar" : "salah"}` +
+    `<br><span class="sub">Petunjuk: tersumbat = hulu jauh lebih tinggi dari hilir; aliran tinggi = debit masuk besar dan kedua sisi naik.</span>`;
+  catat(`Ronde ${game.ronde}: kamu ${okK ? "benar" : "salah"}, AI ${okA ? "benar" : "salah"} (jawaban ${NAMA[kunci]})`, "game");
+  if (game.beruntun >= 3) beriLencana("mata_elang");
+  if (okK && !okA) beriLencana("lebih_jeli");
+  if (game.kamu >= 10) beriLencana("penjaga");
+  simpan(); render();
+  setTimeout(() => { game.aktif = false; game.tJeda = Date.now() + 4000 * kecepatan(); }, 2500);
+}));
+$("btnTangani").addEventListener("click", () => {
+  const detik = (Date.now() - alarmMulai) / 1000 / kecepatan(); alarmDitangani = true;
+  catat(`Alarm ditangani dalam ${fmt(detik, 1)} detik (buzzer di ESP32 tetap bekerja)`, "alarm");
+  if (detik < 10) beriLencana("respons_kilat"); render();
+});
+
+/* ---------------- log otomatis ---------------- */
+let stLalu = null, kLalu = null, alLalu = false, calon = null, nCalon = 0;
+function logPerubahan(){
+  const st = basi() ? "data_kedaluwarsa" : S.status;
+  if (st === calon) nCalon++; else { calon = st; nCalon = 1; }
+  if (st !== stLalu && (nCalon >= 3 || st === "data_kedaluwarsa")) { catat(`Status: ${LABEL[st] || st}`); stLalu = st; }
+  const k = st === "ok" && S.prediksi ? S.prediksi.kelas : null;
+  if (k && k !== kLalu) { catat(`Prediksi → ${NAMA[k]}`); kLalu = k; }
+  const al = st === "ok" && !!S.alarm_sumbatan;
+  if (al !== alLalu) { catat(al ? "ALARM SUMBATAN MENYALA" : "Alarm sumbatan padam", "alarm"); alLalu = al; }
+}
+
+/* ====================== MODE DEMO ====================== */
+function mulaiDemo(){
+  demo = JSON.parse($("dataDemo").textContent); const m = demo.meta;
+  $("sumber").textContent = `Demo · sesi ${m.sesi}`; $("dotSumber").className = "dot on"; $("sSumber").textContent = `rekaman sesi ${m.sesi}`;
+  $("modelInfo").textContent = `Model ${m.model}, dilatih dengan sesi ${m.sesi_latih.join(", ")}. Sesi ${m.sesi} adalah data uji yang tidak dipakai melatih.`;
+  $("demoKontrol").hidden = false; $("demoInfo").textContent = `Memutar ulang ${demo.data.length} detik data asli sesi ${m.sesi} dengan prediksi model terlatih.`;
+  catat(`Mode demo: rekaman sesi ${m.sesi}`); langkahDemo();
+}
+function langkahDemo(){
+  clearTimeout(timerDemo);
+  if (jalan && !putus && iDemo < demo.data.length) {
+    const r = Object.fromEntries(demo.meta.kolom.map((k, j) => [k, demo.data[iDemo][j]]));
+    S = {status:r.status, sensor:{level_hulu_cm:r.hulu, level_hilir_cm:r.hilir, flow_in_lpm:r.qin, flow_out_lpm:r.qout},
+         perangkat:{mode:r.mode, pompa_pct:r.pompa, pintu_pct:r.pintu},
+         prediksi:r.pred ? {kelas:r.pred, keyakinan:Math.max(...r.prob), probabilitas:Object.fromEntries(demo.meta.kelas.map((k, j) => [k, r.prob[j]]))} : null,
+         alarm_sumbatan:r.alarm, kunci:["normal","aliran_tinggi","tersumbat"].includes(r.kunci) ? r.kunci : null, fase:r.fase};
+    tData = Date.now(); riwayat.push({hulu:r.hulu, hilir:r.hilir, alarm:r.alarm}); if (riwayat.length > 400) riwayat.shift();
+    if (++iDemo >= demo.data.length) catat("Rekaman demo selesai — tekan Ulang");
+  }
+  if (S) logPerubahan(); render();
+  timerDemo = setTimeout(langkahDemo, 1000 / cepat);
+}
+document.querySelectorAll("[data-cepat]").forEach(b => b.addEventListener("click", () => {
+  cepat = +b.dataset.cepat; document.querySelectorAll("[data-cepat]").forEach(x => x.classList.toggle("aktif", x === b)); }));
+$("btnMain").addEventListener("click", () => { jalan = !jalan; $("btnMain").textContent = jalan ? "Jeda" : "Lanjut"; });
+$("btnPutus").addEventListener("click", () => { putus = !putus; $("btnPutus").textContent = putus ? "Sambungkan lagi" : "Putuskan sinyal";
+  $("dotSumber").className = "dot " + (putus ? "off" : "on"); catat(putus ? "Simulasi: sinyal diputus" : "Simulasi: sinyal tersambung lagi"); });
+$("btnUlang").addEventListener("click", () => { iDemo = 0; riwayat = []; catat("Demo diulang dari awal"); });
+
+/* ====================== MODE LANGSUNG (FIREBASE) ====================== */
+async function mulaiFirebase(){
+  $("sumber").textContent = "Firebase…"; $("sSumber").textContent = "Firebase Realtime Database";
+  try {
+    const {initializeApp} = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const {getDatabase, ref, onValue, query, limitToLast} = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+    const db = getDatabase(initializeApp(firebaseConfig));
+    onValue(ref(db, ".info/connected"), s => { const on = !!s.val(); $("dotSumber").className = "dot " + (on ? "on" : "off");
+      $("sumber").textContent = on ? `Live · ${DEVICE}` : "Firebase terputus"; catat(on ? "Tersambung ke Firebase" : "Koneksi Firebase terputus"); });
+    onValue(ref(db, `sumbatan/${DEVICE}/terkini`), s => { const v = s.val(); if (!v) return;
+      S = v; tData = Date.parse(v.waktu_data_terakhir || v.waktu_prediksi) || Date.now();
+      if (v.model) $("modelInfo").textContent = `Model ${v.model.nama}, dilatih dengan sesi ${(v.model.sesi_latih || []).join(", ")}.`;
+      logPerubahan(); render(); });
+    onValue(query(ref(db, `sumbatan/${DEVICE}/riwayat`), limitToLast(180)), s => {
+      riwayat = Object.values(s.val() || {}).map(r => ({hulu:r.level_hulu_cm, hilir:r.level_hilir_cm, alarm:r.alarm_sumbatan})); gambarGrafik(); });
+    onValue(query(ref(db, `sumbatan/${DEVICE}/kejadian`), limitToLast(1)), s => {
+      for (const e of Object.values(s.val() || {})) catat(`[server] ${e.pesan}`, e.jenis === "alarm" ? "alarm" : "info", new Date(e.waktu)); });
+    setInterval(() => { if (S) { logPerubahan(); render(); } }, 1000);
+  } catch (e) {
+    $("sumber").textContent = "Firebase gagal"; $("dotSumber").className = "dot off";
+    catat("Gagal memuat Firebase: " + e.message + " — beralih ke mode demo"); mulaiDemo();
+  }
+}
+
+gambarMedali(); render();
+if (firebaseConfig.databaseURL) mulaiFirebase(); else mulaiDemo();
+}
+</script>
+</body>
+</html>
